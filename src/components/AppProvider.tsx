@@ -30,6 +30,7 @@ interface AppContextValue {
   setGoal: (goal: Partial<StudyGoal> & { isConfigured?: boolean }) => void;
   togglePausePlan: () => void;
   recordReview: (itemId: string, quality: 0 | 3 | 5, isNewItem?: boolean) => ItemProgress;
+  markBatchStudied: (items: StudyItem[]) => void;
   submitExam: (attempt: Omit<ExamAttempt, "id" | "submittedAt">) => ExamAttempt;
   addCustomItem: (item: Omit<StudyItem, "id" | "isCustom">) => void;
   updateItem: (itemId: string, patch: Partial<StudyItem>) => void;
@@ -174,6 +175,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+  const markBatchStudied = useCallback((items: StudyItem[]) => {
+    if (items.length === 0) return;
+    setState((prev) => {
+      const today = getTodayISO();
+      const currentDay = getCurrentPlanDay(prev.goal);
+      const existingLog = prev.dailyLogs[today] || {
+        date: today,
+        newLearned: 0,
+        reviewed: 0,
+        correct: 0,
+        incorrect: 0,
+        examsCompleted: 0,
+        studiedItemIds: [],
+      };
+      const nextProgress = { ...prev.progress };
+      const prevStudied = Array.isArray(existingLog.studiedItemIds) ? existingLog.studiedItemIds : [];
+      const studiedSet = new Set(prevStudied);
+      let newlyLearnedCount = 0;
+
+      for (const item of items) {
+        studiedSet.add(item.id);
+        const cur = nextProgress[item.id];
+        if (!cur || cur.status === "new") {
+          nextProgress[item.id] = applySRSReview(cur, item.id, 3, currentDay);
+          newlyLearnedCount += 1;
+        }
+      }
+
+      return {
+        ...prev,
+        progress: nextProgress,
+        dailyLogs: {
+          ...prev.dailyLogs,
+          [today]: {
+            ...existingLog,
+            newLearned: existingLog.newLearned + newlyLearnedCount,
+            studiedItemIds: Array.from(studiedSet),
+            studiedTopicId: items[0]?.topicId || existingLog.studiedTopicId,
+          },
+        },
+      };
+    });
+  }, []);
 
   const submitExam = useCallback((attempt: Omit<ExamAttempt, "id" | "submittedAt">): ExamAttempt => {
     const fullAttempt: ExamAttempt = {
@@ -326,6 +371,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setGoal,
       togglePausePlan,
       recordReview,
+      markBatchStudied,
       submitExam,
       addCustomItem,
       updateItem,
@@ -347,6 +393,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setGoal,
       togglePausePlan,
       recordReview,
+      markBatchStudied,
       submitExam,
       addCustomItem,
       updateItem,

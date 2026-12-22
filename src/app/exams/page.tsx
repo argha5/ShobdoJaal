@@ -12,6 +12,7 @@ import {
   FileCheck2,
   Layers,
   Play,
+  RotateCcw,
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -24,6 +25,7 @@ interface ActiveExam {
   examType: ExamType;
   title: string;
   topicId?: string;
+  sourceItems: StudyItem[];
   questions: ExamQuestion[];
 }
 
@@ -72,7 +74,7 @@ function ExamsContent() {
       topicId?: string
     ) => {
       const questions = buildExamQuestions(shuffle(sourceItems), allItems);
-      setActiveExam({ examType, title, topicId, questions });
+      setActiveExam({ examType, title, topicId, sourceItems, questions });
       setSelectedAnswers({});
       setSubmittedResult(null);
     },
@@ -185,6 +187,33 @@ function ExamsContent() {
                 `Score: ${submittedResult.correctAnswers} / ${submittedResult.totalQuestions} (${submittedResult.accuracy}%)`
               )}
             </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  startExam(
+                    activeExam.examType,
+                    activeExam.title,
+                    activeExam.sourceItems,
+                    activeExam.topicId
+                  )
+                }
+                className="inline-flex items-center gap-2 rounded-2xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {t(lang, "এই পরীক্ষা আবার দিন", "Retake This Exam")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveExam(null);
+                  setSubmittedResult(null);
+                }}
+                className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                {t(lang, "পরীক্ষার তালিকায় ফিরুন", "Back to Exams")}
+              </button>
+            </div>
           </div>
         )}
 
