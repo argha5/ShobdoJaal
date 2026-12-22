@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.next/
+out/
+build/
+
+# Environment variables
+.env
+.env.local
+.env*.local
+
+# Raw study material photos (do not commit 180MB of JPGs)
+*.jpg
+*.jpeg
+*.png
+!public/**/*.png
+
+# Misc
+.DS_Store
+*.log
+*.tsbuildinfo
+next-env.d.ts
