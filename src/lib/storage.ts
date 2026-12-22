@@ -6,13 +6,14 @@ const STORAGE_KEY = "shobdojaal_state_v1";
 export function getDefaultGoal(): StudyGoal {
   return {
     totalDays: 100,
-    dailyTarget: 20,
+    dailyTarget: 40,
     startDate: getTodayISO(),
     reminderTime: "20:00",
     isPaused: false,
     pausedAt: null,
     totalPausedDays: 0,
     isConfigured: false,
+    activeTopicId: "",
   };
 }
 

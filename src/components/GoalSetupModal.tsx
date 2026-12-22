@@ -16,8 +16,8 @@ export function GoalSetupModal({ open, onClose, isFirstVisit = false }: GoalSetu
   const { state, allItems, setGoal } = useApp();
   const lang = state.language;
 
-  const [totalDays, setTotalDays] = useState(state.goal.totalDays || 120);
-  const [dailyTarget, setDailyTarget] = useState<number>(state.goal.dailyTarget || 20);
+  const [totalDays, setTotalDays] = useState(state.goal.totalDays || 100);
+  const [dailyTarget, setDailyTarget] = useState<number>(state.goal.dailyTarget || 40);
   const [startDate, setStartDate] = useState(state.goal.startDate);
   const [reminderTime, setReminderTime] = useState(state.goal.reminderTime || "20:00");
 
@@ -106,6 +106,13 @@ export function GoalSetupModal({ open, onClose, isFirstVisit = false }: GoalSetu
                 );
               })}
             </div>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              {t(
+                lang,
+                `প্রতিদিন একটি টপিক থেকে ${formatNumber(dailyTarget, lang)}টি আইটেম আসবে এবং পড়া শেষে সেদিনই তার পরীক্ষা হবে।`,
+                `Each day ${dailyTarget} items come from one topic, followed by a same-day exam on those items.`
+              )}
+            </p>
           </div>
 
           {/* Total Days */}

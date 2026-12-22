@@ -144,12 +144,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           examsCompleted: 0,
         };
 
+        const prevStudied = Array.isArray(existingLog.studiedItemIds) ? existingLog.studiedItemIds : [];
+        const studiedItemIds = prevStudied.includes(itemId) ? prevStudied : [...prevStudied, itemId];
+        const studiedItem = dataset.items.find((it) => it.id === itemId) || prev.customItems.find((it) => it.id === itemId);
+
         const nextLog = {
           ...existingLog,
           newLearned: existingLog.newLearned + (wasNew || isNewItem ? (wasNew ? 1 : 0) : 0),
           reviewed: existingLog.reviewed + (!wasNew ? 1 : 0),
           correct: existingLog.correct + (quality > 0 ? 1 : 0),
           incorrect: existingLog.incorrect + (quality === 0 ? 1 : 0),
+          studiedItemIds,
+          studiedTopicId: studiedItem?.topicId || existingLog.studiedTopicId,
         };
 
         return {
@@ -185,16 +191,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         incorrect: 0,
         examsCompleted: 0,
       };
-      // Also update SRS for every question answered in the exam
+      // Also update SRS for every base item answered in the exam
       const nextProgress = { ...prev.progress };
       const currentDay = getCurrentPlanDay(prev.goal);
       let examCorrect = 0;
       let examIncorrect = 0;
-      for (const [itemId, ans] of Object.entries(attempt.answers)) {
-        const quality: 0 | 3 | 5 = ans.isCorrect ? 3 : 0;
+      const itemStats = new Map<string, { correct: number; total: number }>();
+
+      for (const [qKey, ans] of Object.entries(attempt.answers)) {
         if (ans.isCorrect) examCorrect++;
         else examIncorrect++;
-        nextProgress[itemId] = applySRSReview(nextProgress[itemId], itemId, quality, currentDay);
+        const baseItemId = qKey.split("__syn_")[0];
+        const stat = itemStats.get(baseItemId) || { correct: 0, total: 0 };
+        stat.total += 1;
+        if (ans.isCorrect) stat.correct += 1;
+        itemStats.set(baseItemId, stat);
+      }
+
+      for (const [baseItemId, stat] of itemStats.entries()) {
+        const passed = stat.correct === stat.total || stat.correct / stat.total >= 0.8;
+        const quality: 0 | 3 | 5 = passed ? 3 : 0;
+        nextProgress[baseItemId] = applySRSReview(nextProgress[baseItemId], baseItemId, quality, currentDay);
       }
 
       return {

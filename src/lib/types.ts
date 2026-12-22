@@ -78,13 +78,14 @@ export interface ItemProgress {
 
 export interface StudyGoal {
   totalDays: number;
-  dailyTarget: number; // 20, 30, or custom
+  dailyTarget: number; // 20, 30, 40, or custom
   startDate: string; // YYYY-MM-DD
   reminderTime: string; // HH:mm or ""
   isPaused: boolean;
   pausedAt: string | null;
   totalPausedDays: number;
   isConfigured: boolean;
+  activeTopicId?: string;
 }
 
 export interface DailyLog {
@@ -94,6 +95,8 @@ export interface DailyLog {
   correct: number;
   incorrect: number;
   examsCompleted: number;
+  studiedItemIds?: string[];
+  studiedTopicId?: string;
 }
 
 export type ExamType =

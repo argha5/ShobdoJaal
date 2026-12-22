@@ -28,7 +28,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useApp } from "@/components/AppProvider";
 import {
-  getScheduleForDay,
+  getActiveTopicForUser,
   getStatusCounts,
   getStreakDays,
   isDueForRevision,
@@ -64,7 +64,10 @@ export default function DashboardPage() {
 
   const streak = useMemo(() => getStreakDays(state.dailyLogs), [state.dailyLogs]);
   const remainingDays = Math.max(0, state.goal.totalDays - planDay + 1);
-  const scheduleToday = useMemo(() => getScheduleForDay(planDay), [planDay]);
+  const activeTopic = useMemo(
+    () => getActiveTopicForUser(topics, allItems, state.progress, state.goal.activeTopicId),
+    [topics, allItems, state.progress, state.goal.activeTopicId]
+  );
 
   const dailyPct =
     state.goal.dailyTarget > 0
@@ -165,46 +168,32 @@ export default function DashboardPage() {
             <div className="space-y-2 max-w-xl">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
                 <Target className="h-3.5 w-3.5" />
-                {scheduleToday.activity === "weekly_test"
-                  ? t(lang, "সাপ্তাহিক রিভিশন পরীক্ষা দিবস", "Weekly Revision Exam Day")
-                  : scheduleToday.activity === "two_day_test"
-                  ? t(lang, "২ দিনের সম্মিলিত পরীক্ষা দিবস", "Two-Day Cumulative Test Day")
-                  : t(lang, `দৈনিক শেখার সেট #${formatNumber(scheduleToday.setNumber || 1, lang)}`, `Daily Learning Set #${scheduleToday.setNumber || 1}`)}
+                {activeTopic
+                  ? t(lang, `চলমান টপিক: ${activeTopic.nameBn}`, `Current Topic: ${activeTopic.nameEn}`)
+                  : t(lang, "আজকের লক্ষ্য", "Today's Goal")}
               </div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                {scheduleToday.activity === "learn"
-                  ? t(
-                      lang,
-                      `আজ ${formatNumber(state.goal.dailyTarget, lang)}টি নতুন আইটেম ও নির্ধারিত রিভিশন সম্পন্ন করুন`,
-                      `Complete ${state.goal.dailyTarget} new items & scheduled revisions today`
-                    )
-                  : scheduleToday.activity === "two_day_test"
-                  ? t(
-                      lang,
-                      "আগের ২ দিনের পড়া একসাথে যাচাই করে নিন",
-                      "Test your combined recall from the previous 2 study days"
-                    )
-                  : t(
-                      lang,
-                      "এই সপ্তাহের সব পড়া ও কঠিন শব্দগুলোর রিভিশন পরীক্ষা দিন",
-                      "Take your weekly cumulative revision test"
-                    )}
+                {t(
+                  lang,
+                  `আজ এই টপিক থেকে ${formatNumber(state.goal.dailyTarget, lang)}টি আইটেম পড়ুন এবং সেদিনই পরীক্ষা দিন`,
+                  `Study ${state.goal.dailyTarget} items from this topic today, then take today's exam`
+                )}
               </h2>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                 <span>
-                  {t(lang, "আজ নতুন শেখা:", "Today new:")}{" "}
+                  {t(lang, "আজ পড়া হয়েছে:", "Studied today:")}{" "}
                   <strong className="text-slate-800 dark:text-slate-100">
                     {formatNumber(todayLog.newLearned, lang)} / {formatNumber(state.goal.dailyTarget, lang)}
                   </strong>
                 </span>
                 <span>
-                  {t(lang, "আজ রিভিশন:", "Today reviewed:")}{" "}
+                  {t(lang, "আজকের পরীক্ষা:", "Today's exams:")}{" "}
                   <strong className="text-slate-800 dark:text-slate-100">
-                    {formatNumber(todayLog.reviewed, lang)}
+                    {formatNumber(todayLog.examsCompleted, lang)}
                   </strong>
                 </span>
                 <span>
-                  {t(lang, "জমে থাকা রিভিশন:", "Due revisions:")}{" "}
+                  {t(lang, "রিভিশন বাকি:", "Due revisions:")}{" "}
                   <strong className="text-amber-600 dark:text-amber-400">
                     {formatNumber(dueRevisions, lang)}
                   </strong>
@@ -226,15 +215,15 @@ export default function DashboardPage() {
                 className="inline-flex items-center gap-2 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
               >
                 <Repeat className="h-4 w-4" />
-                {t(lang, "শেখা শুরু করুন", "Start Learning")}
+                {t(lang, "আজকের পড়া শুরু করুন", "Start Today's Study")}
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/exams"
+                href="/exams?mode=today"
                 className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
               >
                 <ClipboardCheck className="h-4 w-4" />
-                {t(lang, "সম্মিলিত পরীক্ষা", "Cumulative Exam")}
+                {t(lang, "আজকের পরীক্ষা দিন", "Take Today's Exam")}
               </Link>
             </div>
           </div>

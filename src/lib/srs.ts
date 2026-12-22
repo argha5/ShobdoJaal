@@ -1,4 +1,4 @@
-import { ItemProgress, LearningStatus, StudyGoal, StudyItem } from "./types";
+import { ItemProgress, LearningStatus, StudyGoal, StudyItem, TopicMeta } from "./types";
 
 export const DEFAULT_EASE_FACTOR = 2.5;
 export const MIN_EASE_FACTOR = 1.3;
@@ -103,14 +103,12 @@ function countLearnDaysBefore(planDay: number): number {
  */
 export function calculateGoalFeasibility(totalItems: number, totalDays: number, dailyTarget: number) {
   const safeDays = Math.max(1, totalDays);
-  // Out of every 7 days: ~2 cumulative test days, 1 weekly test day => ~4-5 learn days per 7 days
-  // Using 5 learn days per 7-day cycle gives a practical realistic estimate
-  const learnDays = Math.max(1, Math.floor((safeDays * 5) / 7) + (safeDays % 7 > 0 ? Math.min(2, safeDays % 7) : 0));
+  const learnDays = safeDays;
   const requiredDaily = Math.ceil(totalItems / learnDays);
   const itemsCoveredAtTarget = learnDays * dailyTarget;
-  const recommendedDaysAtTarget = Math.ceil(totalItems / Math.max(1, dailyTarget) * (7 / 5));
+  const recommendedDaysAtTarget = Math.ceil(totalItems / Math.max(1, dailyTarget));
 
-  const isUnrealistic = requiredDaily > 50 || (dailyTarget < requiredDaily && safeDays < recommendedDaysAtTarget * 0.85);
+  const isUnrealistic = requiredDaily > 80 || (dailyTarget < requiredDaily && safeDays < recommendedDaysAtTarget * 0.85);
   const isTight = !isUnrealistic && requiredDaily > dailyTarget;
 
   return {
@@ -299,6 +297,144 @@ export function getPrimaryAnswer(item: StudyItem): string {
     return `${item.bengaliMeaning} — ${item.englishMeaning}`;
   }
   return item.bengaliMeaning || item.englishMeaning || item.explanation || "—";
+}
+
+export interface ExamQuestion {
+  questionId: string;
+  item: StudyItem;
+  promptTerm: string;
+  promptBadge?: string;
+  answer: string;
+  options: string[];
+}
+
+/**
+ * Picks the active topic for sequential topic-by-topic daily study.
+ * Uses preferredTopicId if it still has unlearned items; otherwise picks the first topic with unlearned items.
+ */
+export function getActiveTopicForUser(
+  topics: TopicMeta[],
+  allItems: StudyItem[],
+  progress: Record<string, ItemProgress>,
+  preferredTopicId?: string
+): TopicMeta | null {
+  if (topics.length === 0) return null;
+
+  const hasUnlearned = (topicId: string) =>
+    allItems.some((it) => it.topicId === topicId && (!progress[it.id] || progress[it.id].status === "new"));
+
+  if (preferredTopicId) {
+    const preferred = topics.find((tp) => tp.id === preferredTopicId);
+    if (preferred && hasUnlearned(preferred.id)) {
+      return preferred;
+    }
+  }
+
+  const nextUnfinished = topics.find((tp) => hasUnlearned(tp.id));
+  return nextUnfinished || topics[0];
+}
+
+/**
+ * Extracts individual synonym answers from a Bengali somarthok item.
+ */
+export function extractSynonyms(item: StudyItem): string[] {
+  const raw = (item.bengaliMeaning || "").replace(/[।.]+$/g, "").trim();
+  if (!raw) {
+    const fallback = getPrimaryAnswer(item);
+    return fallback && fallback !== "—" ? [fallback] : [];
+  }
+
+  const baseTerms = new Set(
+    item.term
+      .replace(/\s*\(continued\)\s*/gi, "")
+      .split(/[/,]+/)
+      .map((t) => t.trim())
+      .filter(Boolean)
+  );
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of raw.split(/[,،;]+/)) {
+    const cleaned = part.replace(/[।.]+$/g, "").trim();
+    if (!cleaned || baseTerms.has(cleaned) || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    result.push(cleaned);
+  }
+
+  return result.length > 0 ? result : [raw];
+}
+
+/**
+ * Builds MCQ exam questions from a list of studied items.
+ * For Bengali somarthok items with multiple synonyms, EVERY synonym becomes its own MCQ question
+ * so the learner is tested on all synonym types for that word.
+ */
+export function buildExamQuestions(sourceItems: StudyItem[], allPool: StudyItem[]): ExamQuestion[] {
+  const somarthokItems = allPool.filter(
+    (it) => it.itemType === "bengali_somarthok" || it.topicId === "bengali-somarthok"
+  );
+
+  // Precompute single-synonym distractor pool for somarthok questions
+  const somarthokSynonymsByItem = new Map<string, string[]>();
+  const allSingleSynonyms: { itemId: string; term: string; syn: string }[] = [];
+  for (const sItem of somarthokItems) {
+    const syns = extractSynonyms(sItem);
+    somarthokSynonymsByItem.set(sItem.id, syns);
+    for (const syn of syns) {
+      allSingleSynonyms.push({ itemId: sItem.id, term: sItem.term, syn });
+    }
+  }
+
+  const questions: ExamQuestion[] = [];
+
+  for (const item of sourceItems) {
+    const isSomarthok = item.itemType === "bengali_somarthok" || item.topicId === "bengali-somarthok";
+    if (isSomarthok) {
+      const syns = somarthokSynonymsByItem.get(item.id) || extractSynonyms(item);
+      const cleanTerm = item.term.replace(/\s*\(continued\)\s*/gi, "").trim();
+      const ownSynSet = new Set(syns);
+
+      // Distractor candidates: single synonyms from OTHER somarthok items not in this item's synonyms
+      const distractorCandidates = Array.from(
+        new Set(
+          allSingleSynonyms
+            .filter(
+              (entry) =>
+                entry.itemId !== item.id &&
+                !ownSynSet.has(entry.syn) &&
+                entry.syn !== cleanTerm
+            )
+            .map((entry) => entry.syn)
+        )
+      );
+
+      syns.forEach((syn, idx) => {
+        const distractors = shuffle(distractorCandidates).slice(0, 3);
+        questions.push({
+          questionId: `${item.id}__syn_${idx}`,
+          item,
+          promptTerm:
+            syns.length > 1
+              ? `${cleanTerm} — সমার্থক শব্দ (${idx + 1}/${syns.length})`
+              : `${cleanTerm} — সমার্থক শব্দ`,
+          promptBadge: "সমার্থক শব্দ",
+          answer: syn,
+          options: shuffle([syn, ...distractors]),
+        });
+      });
+    } else {
+      const mcq = buildMcqOptions(item, allPool);
+      questions.push({
+        questionId: item.id,
+        item,
+        promptTerm: item.term,
+        answer: mcq.answer,
+        options: mcq.options,
+      });
+    }
+  }
+
+  return questions;
 }
 
 export function shuffle<T>(arr: T[]): T[] {

@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
   Check,
+  ClipboardCheck,
   Eye,
   Keyboard,
   RotateCcw,
@@ -189,6 +191,14 @@ export function FlashcardPractice({
           </div>
         </div>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link
+            href="/exams?mode=today"
+            className="inline-flex items-center gap-2 rounded-2xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+          >
+            <ClipboardCheck className="h-4 w-4" />
+            {t(lang, "আজকের পরীক্ষা দিন", "Take Today's Exam")}
+            <ArrowRight className="h-4 w-4" />
+          </Link>
           <button
             onClick={() => {
               setQueue(initialItems);
@@ -206,7 +216,7 @@ export function FlashcardPractice({
           {onFinish && (
             <button
               onClick={onFinish}
-              className="rounded-2xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950"
+              className="rounded-2xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               {t(lang, "সম্পন্ন", "Done")}
             </button>
